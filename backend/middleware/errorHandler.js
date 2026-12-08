@@ -1,23 +1,13 @@
 export default function errorHandler(error, _req, res, _next) {
   const isValidationError = error.name === 'ValidationError';
   const isCastError = error.name === 'CastError';
-  const status =
-    error.code === 11000
-      ? 409
-      : isValidationError || isCastError
-        ? 400
-        : error.status === 400 ||
-    error.status === 401 ||
-    error.status === 403 ||
-    error.status === 404 ||
-    error.status === 409
-          ? error.status
-          : 500;
-
-  if (status >= 500) {
-    console.error(error);
-  } else {
-    console.warn(error.message);
+  let status = 500;
+  if (error.code === 11000) {
+    status = 409;
+  } else if (isValidationError || isCastError) {
+    status = 400;
+  } else if ([400, 401, 403, 404, 409].includes(error.status)) {
+    status = error.status;
   }
 
   const message =
@@ -29,7 +19,17 @@ export default function errorHandler(error, _req, res, _next) {
           ? 'The submitted data is invalid.'
           : isCastError
             ? 'A supplied identifier or value is invalid.'
-            : error.publicMessage || error.message || 'The request could not be completed.';
+            : error.publicMessage ||
+              (error.type === 'entity.parse.failed'
+                ? 'The request body must contain valid JSON.'
+                : error.message) ||
+              'The request could not be completed.';
+
+  if (status >= 500) {
+    console.error(error);
+  } else {
+    console.warn(message);
+  }
 
   res.status(status).json({
     success: false,

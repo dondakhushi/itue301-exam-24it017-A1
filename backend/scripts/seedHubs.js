@@ -30,10 +30,11 @@ try {
   await connectDB();
 
   for (const hub of seedHubs) {
+    const now = new Date();
     await Hub.updateOne(
       { name: hub.name, city: hub.city },
-      { $setOnInsert: hub },
-      { upsert: true, runValidators: true },
+      { $setOnInsert: { ...hub, createdAt: now, updatedAt: now } },
+      { upsert: true, runValidators: true, timestamps: false },
     );
   }
 

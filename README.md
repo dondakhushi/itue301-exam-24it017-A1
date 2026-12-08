@@ -113,7 +113,7 @@ The API base URL is `http://localhost:5001/api/v1`.
 
 Send the login token on protected requests as `Authorization: Bearer <token>`. Registration accepts `name`, `email`, and `password`; the server always assigns the customer role. Parcel creation accepts `originHubId`, `destinationCity`, `weightKg` (a JSON number from 0.1 to 30), and `serviceType` (`standard` or `express`). The server checks that the origin hub exists and is operational, calculates the charge, and creates a unique tracking ID.
 
-Successful registration and parcel creation return `201`; successful reads and updates return `200`. Invalid requests return `400`, missing or invalid credentials return `401`, disallowed roles return `403`, missing records/routes return `404`, and duplicate accounts or invalid parcel state changes return `409`. Errors use a JSON `success: false` response and never include server stack traces.
+Successful registration and parcel creation return `201`; successful reads and updates return `200`. Invalid requests and invalid parcel transitions return `400`, missing or invalid credentials return `401`, disallowed roles return `403`, missing records/routes return `404`, and duplicate accounts or tracking IDs return `409`. Errors use a JSON `success: false` response and never include raw database errors or server stack traces.
 
 ## MongoDB Models
 
