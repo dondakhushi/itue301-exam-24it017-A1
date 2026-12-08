@@ -1,5 +1,12 @@
-export default function authorize(_role) {
-  return (_req, res) => {
-    res.status(501).json({ message: 'Authorization is not implemented yet.' });
+export default function authorize(...allowedRoles) {
+  return function authorizeRole(req, res, next) {
+    if (!req.user || !allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        error: { message: 'You do not have permission to perform this action.' },
+      });
+    }
+
+    return next();
   };
 }

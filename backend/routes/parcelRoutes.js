@@ -1,9 +1,36 @@
 import { Router } from 'express';
-import { createParcel, listParcels } from '../controllers/parcelController.js';
+import asyncHandler from '../middleware/asyncHandler.js';
+import {
+  cancelParcel,
+  createParcel,
+  listMyParcels,
+  updateParcelStatus,
+} from '../controllers/parcelController.js';
+import authGuard from '../middleware/authGuard.js';
+import authorize from '../middleware/authorize.js';
+import validateParcel from '../middleware/validateParcel.js';
 
 const router = Router();
 
-router.get('/', listParcels);
-router.post('/', createParcel);
+router.post(
+  '/',
+  authGuard,
+  authorize('customer'),
+  validateParcel,
+  asyncHandler(createParcel),
+);
+router.get('/my', authGuard, authorize('customer'), asyncHandler(listMyParcels));
+router.patch(
+  '/:id/cancel',
+  authGuard,
+  authorize('customer'),
+  asyncHandler(cancelParcel),
+);
+router.patch(
+  '/:id/status',
+  authGuard,
+  authorize('agent', 'admin'),
+  asyncHandler(updateParcelStatus),
+);
 
 export default router;

@@ -62,11 +62,11 @@ brew install mongodb-community@8.0
 brew services start mongodb-community@8.0
 ```
 
-The backend uses `mongodb://127.0.0.1:27017/swiftparcel` by default, so no backend `.env` file is needed for local defaults. Confirm MongoDB is running before relying on database-backed features.
+The backend reads `MONGO_URI` from `backend/.env`; the example points to `mongodb://127.0.0.1:27017/swiftparcel`. Confirm MongoDB is running before starting the API.
 
 ## Environment Variables
 
-Copy `frontend/.env.example` to `frontend/.env` and `backend/.env.example` to `backend/.env` when local overrides are needed. Real `.env` files are ignored by Git.
+Copy `frontend/.env.example` to `frontend/.env` if you need to change the frontend API URL. Copy `backend/.env.example` to `backend/.env` and replace `JWT_SECRET` with a private random value before starting the backend. Real `.env` files are ignored by Git.
 
 The frontend variable is `VITE_API_URL`. The backend variables are `PORT`, `MONGO_URI`, and `JWT_SECRET`. Replace the example JWT secret with a secure private value before using authentication.
 
@@ -89,3 +89,22 @@ npm run dev
 ```
 
 Vite prints the local frontend URL in the terminal. To create and preview a production build, run `npm run build` and `npm run preview` from `frontend`.
+
+## Backend API
+
+The API base URL is `http://localhost:5001/api/v1`.
+
+| Method | Path | Access |
+| --- | --- | --- |
+| `POST` | `/auth/register` | Public |
+| `POST` | `/auth/login` | Public |
+| `GET` | `/hubs` | Public |
+| `PATCH` | `/hubs/:id` | Agent or admin |
+| `POST` | `/parcels` | Customer |
+| `GET` | `/parcels/my` | Customer |
+| `PATCH` | `/parcels/:id/cancel` | Owner of a booked parcel |
+| `PATCH` | `/parcels/:id/status` | Agent or admin |
+
+Send the login token on protected requests as `Authorization: Bearer <token>`. Registration accepts `name`, `email`, and `password`; the server always assigns the customer role. Parcel creation accepts `originHub`, `destinationCity`, `weightKg` (a positive JSON number), and `serviceType` (`standard` or `express`). The server calculates the charge and creates a tracking ID.
+
+Successful registration and parcel creation return `201`; successful reads and updates return `200`. Invalid requests return `400`, missing or invalid credentials return `401`, disallowed roles return `403`, missing records/routes return `404`, and duplicate accounts or invalid parcel state changes return `409`. Errors use a JSON `success: false` response and never include server stack traces.

@@ -1,8 +1,12 @@
 import { Router } from 'express';
-import { listHubs } from '../controllers/hubController.js';
+import asyncHandler from '../middleware/asyncHandler.js';
+import { listHubs, updateHub } from '../controllers/hubController.js';
+import authGuard from '../middleware/authGuard.js';
+import authorize from '../middleware/authorize.js';
 
 const router = Router();
 
-router.get('/', listHubs);
+router.get('/', asyncHandler(listHubs));
+router.patch('/:id', authGuard, authorize('agent', 'admin'), asyncHandler(updateHub));
 
 export default router;
