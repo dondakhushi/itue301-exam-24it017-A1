@@ -1,23 +1,33 @@
 import { randomUUID } from 'node:crypto';
+import Hub from '../models/Hub.js';
 import Parcel from '../models/Parcel.js';
 import parcelEvents from '../events/parcelEvents.js';
 
 export async function createParcel(req, res) {
-  const { originHub = '', destinationCity, weightKg, serviceType } = req.body;
-  const baseCharge = 50 + 20 * weightKg;
-  const charge = Math.round(serviceType === 'express' ? baseCharge * 1.5 : baseCharge);
+  const { originHubId, destinationCity, weightKg, serviceType = 'standard' } = req.body;
+  const hub = await Hub.findById(originHubId);
 
-  if (typeof originHub !== 'string') {
-    return res.status(400).json({
+  if (!hub) {
+    return res.status(404).json({
       success: false,
-      error: { message: 'originHub must be a string.' },
+      error: { message: 'Origin hub not found.' },
     });
   }
 
+  if (!hub.isOperational) {
+    return res.status(400).json({
+      success: false,
+      error: { message: 'The selected origin hub is not operational.' },
+    });
+  }
+
+  const baseCharge = 50 + 20 * weightKg;
+  const charge = Math.round(serviceType === 'express' ? baseCharge * 1.5 : baseCharge);
+
   const parcel = await Parcel.create({
-    trackingId: `SP-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`,
-    customer: req.user.id,
-    originHub: originHub.trim(),
+    trackingId: `SP-${randomUUID().replaceAll('-', '').toUpperCase()}`,
+    customerId: req.user.id,
+    originHubId,
     destinationCity: destinationCity.trim(),
     weightKg,
     serviceType,
@@ -32,7 +42,9 @@ export async function createParcel(req, res) {
 }
 
 export async function listMyParcels(req, res) {
-  const parcels = await Parcel.find({ customer: req.user.id }).sort({ createdAt: -1 });
+  const parcels = await Parcel.find({ customerId: req.user.id })
+    .sort({ createdAt: -1 })
+    .populate('originHubId', 'name city');
 
   return res.status(200).json({
     success: true,
@@ -41,10 +53,7 @@ export async function listMyParcels(req, res) {
 }
 
 export async function cancelParcel(req, res) {
-  const parcel = await Parcel.findOne({
-    _id: req.params.id,
-    customer: req.user.id,
-  });
+  const parcel = await Parcel.findById(req.params.id);
 
   if (!parcel) {
     return res.status(404).json({
@@ -53,8 +62,15 @@ export async function cancelParcel(req, res) {
     });
   }
 
+  if (String(parcel.customerId) !== String(req.user.id)) {
+    return res.status(403).json({
+      success: false,
+      error: { message: 'You do not own this parcel.' },
+    });
+  }
+
   if (parcel.status !== 'booked') {
-    return res.status(409).json({
+    return res.status(400).json({
       success: false,
       error: { message: 'Only booked parcels can be cancelled.' },
     });
@@ -70,23 +86,13 @@ export async function cancelParcel(req, res) {
 }
 
 export async function updateParcelStatus(req, res) {
-  const allowedStatuses = new Set(['in-transit', 'out-for-delivery', 'delivered']);
+  const nextStatus = {
+    booked: 'in-transit',
+    'in-transit': 'out-for-delivery',
+    'out-for-delivery': 'delivered',
+  };
   const { status } = req.body ?? {};
-
-  if (!allowedStatuses.has(status)) {
-    return res.status(400).json({
-      success: false,
-      error: {
-        message: 'status must be in-transit, out-for-delivery, or delivered.',
-      },
-    });
-  }
-
-  const parcel = await Parcel.findByIdAndUpdate(
-    req.params.id,
-    { status },
-    { new: true, runValidators: true },
-  );
+  const parcel = await Parcel.findById(req.params.id);
 
   if (!parcel) {
     return res.status(404).json({
@@ -94,6 +100,18 @@ export async function updateParcelStatus(req, res) {
       error: { message: 'Parcel not found.' },
     });
   }
+
+  if (nextStatus[parcel.status] !== status) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        message: `Parcel status must advance from ${parcel.status} to ${nextStatus[parcel.status] ?? 'no further status'}.`,
+      },
+    });
+  }
+
+  parcel.status = status;
+  await parcel.save();
 
   parcelEvents.emit('parcel:status-updated', {
     trackingNumber: parcel.trackingId,

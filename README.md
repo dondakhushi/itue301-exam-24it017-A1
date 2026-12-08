@@ -52,6 +52,12 @@ cd backend
 npm install
 ```
 
+Seed the three sample hubs (safe to repeat; existing matching records are preserved):
+
+```sh
+npm run seed:hubs
+```
+
 ## MongoDB Setup
 
 Install and start MongoDB Community Server for your operating system. On macOS with Homebrew, install Homebrew if needed, then run:
@@ -105,6 +111,12 @@ The API base URL is `http://localhost:5001/api/v1`.
 | `PATCH` | `/parcels/:id/cancel` | Owner of a booked parcel |
 | `PATCH` | `/parcels/:id/status` | Agent or admin |
 
-Send the login token on protected requests as `Authorization: Bearer <token>`. Registration accepts `name`, `email`, and `password`; the server always assigns the customer role. Parcel creation accepts `originHub`, `destinationCity`, `weightKg` (a positive JSON number), and `serviceType` (`standard` or `express`). The server calculates the charge and creates a tracking ID.
+Send the login token on protected requests as `Authorization: Bearer <token>`. Registration accepts `name`, `email`, and `password`; the server always assigns the customer role. Parcel creation accepts `originHubId`, `destinationCity`, `weightKg` (a JSON number from 0.1 to 30), and `serviceType` (`standard` or `express`). The server checks that the origin hub exists and is operational, calculates the charge, and creates a unique tracking ID.
 
 Successful registration and parcel creation return `201`; successful reads and updates return `200`. Invalid requests return `400`, missing or invalid credentials return `401`, disallowed roles return `403`, missing records/routes return `404`, and duplicate accounts or invalid parcel state changes return `409`. Errors use a JSON `success: false` response and never include server stack traces.
+
+## MongoDB Models
+
+The Mongoose schemas define the shape and validation rules for customers, hubs, and parcels. Each model maps a schema to a MongoDB collection. Parcel documents reference their customer and origin hub by ObjectId; parcel listings use `populate()` to include the hub name and city. A compound index on customer and newest-first creation time supports efficient customer parcel history queries.
+
+The `backend/scripts/seedHubs.js` script adds three demo hubs, including one non-operational hub. It uses upserts that preserve existing matching hub records.

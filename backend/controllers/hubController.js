@@ -1,9 +1,9 @@
 import Hub from '../models/Hub.js';
 
-const editableFields = ['name', 'city', 'address', 'isActive'];
+const editableFields = ['name', 'city', 'pincode', 'isOperational'];
 
 export async function listHubs(_req, res) {
-  const hubs = await Hub.find({ isActive: true }).sort({ city: 1, name: 1 });
+  const hubs = await Hub.find().sort({ city: 1, name: 1 });
 
   return res.status(200).json({
     success: true,

@@ -12,12 +12,13 @@ const hubSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    address: {
+    pincode: {
       type: String,
+      required: true,
+      match: [/^\d{6}$/, 'Pincode must contain exactly 6 digits.'],
       trim: true,
-      default: '',
     },
-    isActive: {
+    isOperational: {
       type: Boolean,
       default: true,
     },
