@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import Customer from '../models/Customer.js';
 import Hub from '../models/Hub.js';
 import Parcel from '../models/Parcel.js';
 import parcelEvents from '../events/parcelEvents.js';
@@ -21,6 +22,15 @@ export async function createParcel(req, res) {
     });
   }
 
+  const customer = await Customer.findById(req.user.id).select('email');
+
+  if (!customer) {
+    return res.status(404).json({
+      success: false,
+      error: { message: 'Customer not found.' },
+    });
+  }
+
   const baseCharge = 50 + 20 * weightKg;
   const charge = Math.round(serviceType === 'express' ? baseCharge * 1.5 : baseCharge);
 
@@ -33,6 +43,12 @@ export async function createParcel(req, res) {
     serviceType,
     status: 'booked',
     charge,
+  });
+
+  parcelEvents.emit('parcel-booked', {
+    trackingId: parcel.trackingId,
+    destinationCity: parcel.destinationCity,
+    customerEmail: customer.email,
   });
 
   return res.status(201).json({

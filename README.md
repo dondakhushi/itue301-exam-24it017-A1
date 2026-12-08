@@ -120,3 +120,36 @@ Successful registration and parcel creation return `201`; successful reads and u
 The Mongoose schemas define the shape and validation rules for customers, hubs, and parcels. Each model maps a schema to a MongoDB collection. Parcel documents reference their customer and origin hub by ObjectId; parcel listings use `populate()` to include the hub name and city. A compound index on customer and newest-first creation time supports efficient customer parcel history queries.
 
 The `backend/scripts/seedHubs.js` script adds three demo hubs, including one non-operational hub. It uses upserts that preserve existing matching hub records.
+
+## Task 5: Hub Cache Measurements
+
+Measured with a Postman collection run through Newman 6.2.3 against the local Codespace API. Each cache miss followed a successful hub update, which invalidated `hubs:all`.
+
+| Run | MISS (`X-Cache: MISS`) | HIT (`X-Cache: HIT`) |
+| --- | ---: | ---: |
+| 1 | 31 ms | 5 ms |
+| 2 | 5 ms | 10 ms |
+| 3 | 5 ms | 3 ms |
+| **Average** | **13.67 ms** | **6.00 ms** |
+
+In this run, cache hits averaged 7.67 ms faster because they avoid the MongoDB read; actual response times vary with load.
+
+## Task 5: Background Notifications
+
+Parcel booking emits `parcel-booked` after the parcel is saved. The shared in-process listener starts the simulated two-second SMS task without awaiting it, so the API responds independently. A real request produced this log order:
+
+```text
+[NOTIFY] start 2026-12-08T10:29:06.611Z trackingId=SP-17D83EF888044B24AE6876FFE5E01224
+POST /api/v1/parcels 201 16.67ms
+[NOTIFY] done 2026-12-08T10:29:08.611Z trackingId=SP-17D83EF888044B24AE6876FFE5E01224
+```
+
+The request returned HTTP 201 in 52.38 ms, before the notification finished. Listener errors are caught and logged so they do not stop the API.
+
+## Task 5: Scaling Analysis
+
+- Each backend instance has its own in-memory cache, so cache contents can differ and disappear when an instance restarts.
+- An in-process EventEmitter only reaches listeners in the instance that emitted the event; a crash can lose pending notifications.
+- Redis is a suitable shared cache for TTL-based hub data and invalidation across instances.
+- RabbitMQ or a durable queue such as BullMQ can distribute notifications to workers and support retries.
+- Stateless API instances can serve any request behind a load balancer; JWT authentication and shared cache/queue services avoid relying on per-instance session state.

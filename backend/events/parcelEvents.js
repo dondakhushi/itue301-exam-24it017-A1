@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
 
-const parcelEvents = new EventEmitter();
+class ParcelEvents extends EventEmitter {}
+
+const parcelEvents = new ParcelEvents();
 
 export default parcelEvents;
